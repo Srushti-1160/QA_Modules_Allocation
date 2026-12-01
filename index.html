@@ -586,8 +586,15 @@ const hay=r=>(P()==="web"?[r.m,r.w,noteOf(r)]:[r.m,r.t,r.a,r.w,noteOf(r)]).join(
 const OFF_RE=/^(breeding|vehicle (mgt|management)( system)?|accomm?odation)$/i;
 const defA=(r,a)=>a||(r.sub||r.only==="web"?"":OFF_RE.test(String(r.m0||r.m||"").trim())?"Not enabled":"Not started");
 function statusFor(r,B){const st=((B===SEED?saved.status:saved.bstatus[B])||{})[r.skey||r.id]||{};const a0=B===SEED?r.a0:resetV(r.a0),w0=B===SEED?r.w0:resetV(r.w0);return {a:defA(r,st.a!==undefined?st.a:(a0||"")),w:st.w!==undefined?st.w:(w0||""),t:st.t!==undefined?st.t:(B===SEED?(r.t0||""):"")};}
+// Monitoring rows show the status of the same module (or item under the same module) in its owner's list.
+const rowPath=r=>norm(parentName(r))+"|"+(r.sub?"s":"m")+"|"+norm(r.m);
+function monOwners(r){if(r.sec!=="mon")return [];const pth=rowPath(r);return ALLROWS.filter(x=>x.sec==="main"&&!x.editing&&!x.off&&rowPath(x)===pth);}
+// The owner row for one field in build B: the first owner who has set it in B, else the first owner.
+function monPick(r,f,B){const o=monOwners(r);if(!o.length)return null;const st=(B===SEED?saved.status:saved.bstatus[B])||{};
+ return o.find(x=>{const c=st[x.skey||x.id];return c&&c[f]!==undefined&&c[f]!=="";})||o[0];}
 // App status and Tested by come from the app build, Web status from the web build.
-function applyBuild(){const B=curBuild(),W=webBuild();ALLROWS.forEach(r=>{if(r.editing)return;const s=B?statusFor(r,B):{a:"",w:"",t:""};const ws=!W?{w:""}:W===B?s:statusFor(r,W);r.a=s.a;r.w=ws.w;r.t=s.t;});}
+function applyBuild(){const B=curBuild(),W=webBuild();ALLROWS.forEach(r=>{if(r.editing)return;
+ if(r.sec==="mon"){const g=(f,b)=>b?statusFor(monPick(r,f,b)||r,b)[f]:"";r.a=g("a",B);r.w=g("w",W);r.t=g("t",B);return;}const s=B?statusFor(r,B):{a:"",w:"",t:""};const ws=!W?{w:""}:W===B?s:statusFor(r,W);r.a=s.a;r.w=ws.w;r.t=s.t;});}
 const isFeat=r=>r.kind==="feature"||r.kind==="bug";
 const featKey=r=>r.uf?r.skey:"sf:"+norm(r.m0||r.m);
 function parentName(r){if(!r.sub)return "";const arr=DATA.find(p=>p.key===r.person)[r.sec];for(let i=arr.indexOf(r)-1;i>=0;i--)if(!arr[i].sub)return arr[i].m;return "";}
@@ -667,12 +674,12 @@ function openStMenu(btn){closeStMenu();const r=ALLROWS.find(x=>x.id===btn.datase
  (m.querySelector('[aria-selected="true"]')||m.querySelector(".stopt")).focus();}
 function closeStMenu(refocus){if(!stMenu)return;const {m,btn}=stMenu;m.remove();btn.setAttribute("aria-expanded","false");stMenu=null;if(refocus&&document.body.contains(btn))btn.focus();}
 function focusStBtn(r,f){const b=document.querySelector(`.stbtn[data-id="${CSS.escape(r.id)}"][data-f="${f}"]`);if(b)b.focus();}
-function pickStatus(v){const {r,f}=stMenu;closeStMenu();
- const save=val=>{const B=f==="w"?webBuild():curBuild();if(!B)return;const k=r.skey||r.id;const store=bstore(B);store[k]=Object.assign(store[k]||{},{[f]:val});
+function pickStatus(v){const {r:r0,f}=stMenu;closeStMenu();
+ const save=val=>{const B=f==="w"?webBuild():curBuild();if(!B)return;const r=r0.sec==="mon"&&monPick(r0,f,B)||r0;const k=r.skey||r.id;const store=bstore(B);store[k]=Object.assign(store[k]||{},{[f]:val});
   // Setting a status on a module fills the same status for every item in its tree (clearing does not).
   if(!r.sub&&val){const arr=DATA.find(p=>p.key===r.person)[r.sec];for(let j=arr.indexOf(r)+1;arr[j]&&arr[j].sub;j++){const c=arr[j];if(c.editing||c.off||(f==="a"&&c.only==="web"))continue;const ck=c.skey||c.id;store[ck]=Object.assign(store[ck]||{},{[f]:val});}}
-  persist();render();focusStBtn(r,f);};
- if(v==="__new"){askText({title:"Add new status",label:"Status name",ok:"Add status"}).then(n=>{if(!n){focusStBtn(r,f);return;}if(!statuses().includes(n))saved.custom.push(n);save(n);});return;}
+  persist();render();focusStBtn(r0,f);};
+ if(v==="__new"){askText({title:"Add new status",label:"Status name",ok:"Add status"}).then(n=>{if(!n){focusStBtn(r0,f);return;}if(!statuses().includes(n))saved.custom.push(n);save(n);});return;}
  save(v);}
 document.addEventListener("keydown",e=>{if(!stMenu)return;const items=[...stMenu.m.querySelectorAll(".stopt")];const i=items.indexOf(document.activeElement);
  if(e.key==="Escape"){e.preventDefault();closeStMenu(true);}
@@ -755,7 +762,7 @@ document.addEventListener("click",e=>{
  const so=e.target.closest(".stopt");if(so&&stMenu){pickStatus(so.dataset.v);return;}
  const stb=e.target.closest(".stbtn");if(stb){if(stMenu&&stMenu.btn===stb)closeStMenu(true);else openStMenu(stb);return;}
  if(stMenu&&!e.target.closest(".stmenu"))closeStMenu();
- const tbb=e.target.closest(".tbedit");if(tbb){const r=ALLROWS.find(x=>x.id===tbb.dataset.tb);const B=curBuild();if(!r||!B)return;
+ const tbb=e.target.closest(".tbedit");if(tbb){const r0=ALLROWS.find(x=>x.id===tbb.dataset.tb);const B=curBuild();if(!r0||!B)return;const r=r0.sec==="mon"&&monPick(r0,"t",B)||r0;
   askText({title:"Tested by",pickLabel:`Who tested ${r.m}?`,picks:[...new Set(DATA.filter(p=>p.key!=="All").map(p=>p.name))],label:"Someone else? Type names, separated by commas",value:testerOf(r),ok:"Save",allowEmpty:true}).then(v=>{if(v===null)return;const store=bstore(B);const set=x=>{const k=x.skey||x.id;store[k]=Object.assign(store[k]||{},{t:v});};set(r);
    // Tested by on a module is filled for every item in its tree.
    if(!r.sub){const arr=DATA.find(p=>p.key===r.person)[r.sec];for(let j=arr.indexOf(r)+1;arr[j]&&arr[j].sub;j++)if(!arr[j].editing&&!arr[j].off)set(arr[j]);}
