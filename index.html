@@ -763,7 +763,7 @@ document.addEventListener("click",e=>{
  const stb=e.target.closest(".stbtn");if(stb){if(stMenu&&stMenu.btn===stb)closeStMenu(true);else openStMenu(stb);return;}
  if(stMenu&&!e.target.closest(".stmenu"))closeStMenu();
  const tbb=e.target.closest(".tbedit");if(tbb){const r0=ALLROWS.find(x=>x.id===tbb.dataset.tb);const B=curBuild();if(!r0||!B)return;const r=r0.sec==="mon"&&monPick(r0,"t",B)||r0;
-  askText({title:"Tested by",pickLabel:`Who tested ${r.m}?`,picks:[...new Set(DATA.filter(p=>p.key!=="All").map(p=>p.name))],label:"Someone else? Type names, separated by commas",value:testerOf(r),ok:"Save",allowEmpty:true}).then(v=>{if(v===null)return;const store=bstore(B);const set=x=>{const k=x.skey||x.id;store[k]=Object.assign(store[k]||{},{t:v});};set(r);
+  askText({title:"Tested by",pickLabel:`Who tested ${r.m}?`,picks:[...new Set(DATA.filter(p=>p.key!=="All").map(p=>p.name))],label:"",value:testerOf(r),ok:"Save",allowEmpty:true}).then(v=>{if(v===null)return;const store=bstore(B);const set=x=>{const k=x.skey||x.id;store[k]=Object.assign(store[k]||{},{t:v});};set(r);
    // Tested by on a module is filled for every item in its tree.
    if(!r.sub){const arr=DATA.find(p=>p.key===r.person)[r.sec];for(let j=arr.indexOf(r)+1;arr[j]&&arr[j].sub;j++)if(!arr[j].editing&&!arr[j].off)set(arr[j]);}
    persist();render();});return;}
@@ -923,6 +923,8 @@ function guessName(){const t=saved.view.track,s=saved.view.stage[t];const L=(sav
  for(const k in saved.builds){const X=saved.builds[k];if(X.length)return X[X.length-1];}return "v6.4.1(1)";}
 function askText({title,label,value="",ok="Save",check,allowEmpty,picks,pickLabel}){return new Promise(res=>{const d=document.getElementById("askDlg"),inp=document.getElementById("askInp"),err=document.getElementById("askErr");
  const pk=document.getElementById("askPicks"),pl=document.getElementById("askPickList");pk.hidden=!picks;pl.innerHTML="";
+ // With a name list there is no text box (names not in the list that were saved before are kept as they are).
+ inp.style.display=picks?"none":"";document.getElementById("askLbl").style.display=picks?"none":"";
  if(picks){const have=String(value).split(",").map(x=>x.trim()).filter(Boolean);const on=new Set(have.map(norm));
   document.getElementById("askPickLbl").textContent=pickLabel||"Team";
   pl.innerHTML=picks.map(n=>`<label class="pick"><input type="checkbox" value="${esc(n)}"${on.has(norm(n))?" checked":""}>${esc(n)}</label>`).join("");
