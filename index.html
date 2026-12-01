@@ -468,6 +468,18 @@ function removeFeatures(){DATA.forEach(p=>["main","mon"].forEach(sec=>{p[sec]=p[
 (saved.nest?Object.entries(saved.nest):[]).forEach(([id,v])=>{const r=ALLROWS.find(x=>x.id===id);if(r){r.sub=!!v.sub;r.kind=v.kind||undefined;}});
 DATA.forEach(p=>["main","mon"].forEach(sec=>{let seen=false;p[sec].forEach(r=>{if(!r.sub)seen=true;else if(!seen)r.sub=false;});}));
 insertFeatures();reorderByLayout();
+// Mamatha's lists: Animal flow and Non animal flow are removed from every build,
+// and LIMS items left in her own list (LIMS Sample Management, rows added under LIMS) go back under LIMS as its items.
+{let lay=false,rem=false;const FLOW_RE=/^(non[\s-]*)?animal flows?$/i;saved.removed=saved.removed||[];
+ DATA.filter(p=>p.key==="Mammu"||p.avKey==="Mammu").forEach(p=>["main","mon"].forEach(sec=>p[sec].forEach(r=>{
+  if(r.editing||!FLOW_RE.test(norm(r.m)))return;if(saved.removed.includes(r.id))return;
+  saved.removed=saved.removed.filter(e=>!(e&&e.id===r.id));saved.removed.push(r.id);rem=true;})));
+ const M=DATA.find(p=>p.key==="Mammu"),L=DATA.find(p=>p.key==="LIMS");
+ if(M&&L){const nested=r=>!!(saved.nest&&saved.nest[r.id]&&saved.nest[r.id].sub);
+  const stray=M.main.filter(r=>!r.editing&&norm(r.m)!=="lims"&&(r.sub||nested(r)||/^lims\b/i.test(r.m0||r.m)));
+  if(stray.length){M.main=M.main.filter(r=>!stray.includes(r));const i=L.main.findIndex(r=>!r.sub&&norm(r.m)==="lims");let j=i<0?L.main.length:i+1;while(i>=0&&L.main[j]&&L.main[j].sub)j++;
+   L.main.splice(j,0,...stray);stray.forEach(r=>{r.person="LIMS";r.sec="main";if(!r.sub)setNest(r,true);});lay=true;}}
+ if(rem)applyRemoved();if(lay)saveLayout();else if(rem)persist();}
 /* ---------- One-time App status update from the "UAT v6.4.1(10)" sheet (APP: New + Existing features) ---------- */
 // top: module row, sub: [parent, item], any: an item with this name anywhere (new features, not-matched items).
 const SHEET_SYNC={id:"sheet-uat-6.4.1(10)-app-2026-11-26",rows:[
@@ -736,7 +748,10 @@ document.addEventListener("click",e=>{
  const stb=e.target.closest(".stbtn");if(stb){if(stMenu&&stMenu.btn===stb)closeStMenu(true);else openStMenu(stb);return;}
  if(stMenu&&!e.target.closest(".stmenu"))closeStMenu();
  const tbb=e.target.closest(".tbedit");if(tbb){const r=ALLROWS.find(x=>x.id===tbb.dataset.tb);const B=curBuild();if(!r||!B)return;
-  askText({title:"Tested by",label:`Who tested ${r.m}? Separate names with commas (e.g. ${DATA.filter(p=>!p.group&&p.key!=="All").slice(0,2).map(p=>p.name).join(", ")}).`,value:testerOf(r),ok:"Save",allowEmpty:true}).then(v=>{if(v===null)return;const k=r.skey||r.id;const store=bstore(B);store[k]=Object.assign(store[k]||{},{t:v});persist();render();});return;}
+  askText({title:"Tested by",label:`Who tested ${r.m}? Separate names with commas (e.g. ${DATA.filter(p=>!p.group&&p.key!=="All").slice(0,2).map(p=>p.name).join(", ")}).`,value:testerOf(r),ok:"Save",allowEmpty:true}).then(v=>{if(v===null)return;const store=bstore(B);const set=x=>{const k=x.skey||x.id;store[k]=Object.assign(store[k]||{},{t:v});};set(r);
+   // Tested by on a module is filled for every item in its tree.
+   if(!r.sub){const arr=DATA.find(p=>p.key===r.person)[r.sec];for(let j=arr.indexOf(r)+1;arr[j]&&arr[j].sub;j++)if(!arr[j].editing&&!arr[j].off)set(arr[j]);}
+   persist();render();});return;}
  const rmv=e.target.closest(".mdel");if(rmv){const r=ALLROWS.find(x=>x.id===rmv.dataset.del);if(r)askRemove(r);return;}
  const rn=e.target.closest(".mren");if(rn){const r=ALLROWS.find(x=>x.id===rn.dataset.ren);if(!r)return;
   askText({title:r.sub?"Rename item":"Rename module",label:r.sub?"Name":"Module name",value:r.m,ok:"Save",
