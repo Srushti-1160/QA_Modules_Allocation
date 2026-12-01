@@ -693,14 +693,16 @@ window.addEventListener("resize",()=>closeStMenu());
 const TAG={part:"",notif:`<span class="mtag ntag">Notification</span>`,tab:`<span class="mtag ttag">Tab</span>`,report:`<span class="mtag rtag">Report</span>`,feature:`<span class="mtag ftag">New feature</span>`,bug:`<span class="mtag btag">Bug fix</span>`};
 const testerOf=r=>{const t=String(r.t||"").trim();return t==="—"?"":t;};
 const testedBy=(r,p)=>testerOf(r).split(",").map(x=>norm(x.trim())).filter(Boolean).some(n=>n===norm(p.name)||n===norm(p.key));
-// Modules (and items) in other people's lists that person p tested. A tested item brings its module along.
-// They are listed with p's own modules; a module p already has in their own list is not repeated.
-function testedFor(p){const out=[];if(p.avKey)return out;const me=p.key;DATA.forEach(o=>{if(o.key===me||(o.avKey||o.key)===me)return;const rows=[];let par=null,parIn=false;
- o.main.forEach(r=>{if(r.editing||r.off)return;if(!r.sub){par=r;parIn=testedBy(r,p);if(parIn)rows.push(r);return;}
-  if(parIn||testedBy(r,p)){if(par&&!rows.includes(par))rows.push(par);rows.push(r);}});
- out.push(...rows.filter(match));});
- const own=new Set(p.main.filter(r=>!r.sub&&!r.editing).map(r=>norm(r.m)));let skip=false;
- return out.filter(r=>{if(!r.sub)skip=own.has(norm(r.m));return !skip;});}
+// Modules (and items) in other people's lists (own lists and Monitoring) that person p tested. A tested item brings its module along.
+// They are listed with p's own modules. Each module shows once: not when p already has it, and not twice when it is
+// in several lists (e.g. a Monitoring copy of someone's module, or the same module under Sowmya and Srushti).
+function testedFor(p){if(p.avKey)return [];const me=p.key;const seen=new Set(p.main.filter(r=>!r.sub&&!r.editing).map(r=>norm(r.m)));const out=[];
+ const scan=(o,arr)=>{let blk=null;const flush=()=>{if(blk&&blk.rows.length){const k=norm(blk.mod.m);if(!seen.has(k)){seen.add(k);out.push(...blk.rows);}}blk=null;};
+  arr.forEach(r=>{if(r.editing||r.off)return;if(!r.sub){flush();blk={mod:r,in:testedBy(r,p),rows:[]};if(blk.in)blk.rows.push(r);return;}
+   if(blk&&(blk.in||testedBy(r,p))){if(!blk.rows.length)blk.rows.push(blk.mod);blk.rows.push(r);}});flush();};
+ const others=DATA.filter(o=>o.key!==me&&(o.avKey||o.key)!==me);
+ others.forEach(o=>scan(o,o.main));others.forEach(o=>scan(o,o.mon));
+ return out.filter(match);}
 function tableHTML(rows,pk){let par=null;const out=[];const showA=P()!=="web",showW=P()!=="app",showT=P()!=="web";const ed=noteEdit.has(pk);const showN=ed||rows.some(r=>noteOf(r));
  rows.forEach((r,i)=>{if(!r.sub)par=r;const nx=rows[i+1];const has=!r.sub&&nx&&nx.sub;
   if(r.sub&&par&&saved.collapsed[par.id])return;
