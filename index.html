@@ -205,7 +205,7 @@ table.pv th:last-child,table.pv td:last-child{width:40px}
 .side .sidetog:hover{background:var(--sel);color:#fff}
 .layout.closed{grid-template-columns:54px 1fr}
 .layout.closed .side{padding:12px 10px}
-.overview{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.overview{display:grid;grid-template-columns:1fr;gap:10px;margin-bottom:16px}
 .ov{background:#fbf8f3;border-radius:22px;padding:16px 20px;border:2px solid transparent}
 .ov.on{border-color:#7fae8f}
 .ov h2{margin:0 0 8px;font-size:16px;color:#24392c}
@@ -218,6 +218,8 @@ table.pv th:last-child,table.pv td:last-child{width:40px}
 .trk{margin:0 6px 0 4px;font-size:22px;font-weight:800;color:#24392c}
 .btn.sm2.switch{margin-left:auto;background:#fbf8f3;color:#3f5e4b;border:2px solid #7fae8f}
 .btn.sm2.switch:hover{background:#3f5e4b;color:#fff}
+.switches{margin-left:auto;display:flex;flex-direction:column;gap:6px}
+.switches .btn.sm2.switch{margin-left:0;padding:6px 14px;font-size:13px}
 .bsel{display:inline-flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px 6px 4px 14px;font-weight:600;font-size:14px;color:var(--muted)}
 .bsel select{font:inherit;font-weight:700;color:var(--ink);border:0;background:transparent;padding:6px 4px;cursor:pointer}
 .btn.sm2{padding:9px 16px;font-size:14px;background:var(--sel);color:#fff;border-color:transparent}
@@ -374,11 +376,13 @@ let saved={status:{},custom:[],added:{},collapsed:{},features:[],unmatched:[],se
 try{const v=localStorage.getItem(KEY);if(v){const o=JSON.parse(v);if(ONLINE){UI_KEYS.forEach(k=>{if(o[k]!==undefined)saved[k]=o[k];});}else saved=Object.assign(saved,o);}}catch(e){}
 if(ONLINE){Object.assign(saved,SERVER.doc||{});saved.status=SERVER.status||{};saved.bstatus=SERVER.bstatus||{};saved.notes=SERVER.notes||{};}
 ["status","added","collapsed"].forEach(k=>saved[k]=saved[k]||{});
-const TRACKS={saas:{label:"SaaS",stages:[["uat","UAT"],["prod","Production"]]},vantara:{label:"Vantara",stages:[["staging","Staging"],["live","Vantara"]]}};
+const TRACKS={dev:{label:"Dev",stages:[["dev","Dev"]]},saas:{label:"SaaS",stages:[["uat","UAT"],["prod","Production"]]},vantara:{label:"Vantara",stages:[["staging","Staging"],["live","Vantara"]]}};
 const SEED="saas|uat|v6.4.1(10)";
 saved.builds=saved.builds||{"saas|uat":["v6.4.1(10)"],"saas|prod":[],"vantara|staging":[],"vantara|live":[]};
 saved.view=saved.view||{track:"saas",stage:{saas:"uat",vantara:"staging"},build:{"saas|uat":"v6.4.1(10)"}};
-saved.bstatus=saved.bstatus||{};saved.off=saved.off||{};["saas","vantara"].forEach(k=>saved.off[k]=saved.off[k]||{});
+saved.bstatus=saved.bstatus||{};saved.off=saved.off||{};Object.keys(TRACKS).forEach(k=>saved.off[k]=saved.off[k]||{});
+// Dev track (added later): make sure older saved data has its build list and stage.
+saved.builds["dev|dev"]=saved.builds["dev|dev"]||[];saved.view.stage.dev=saved.view.stage.dev||"dev";if(!TRACKS[saved.view.track])saved.view.track="saas";
 const EXC=["No need to test","Not developed","Not enabled"];
 const stageName=(t,s)=>TRACKS[t].stages.find(x=>x[0]===s)[1];
 const SUBS={tf:"TestFlight",as:"App Store"};
@@ -992,12 +996,11 @@ function deleteBuild(kind,id){const sk=stageKey();bldOpen=false;renderBuildbar()
    Object.keys(saved.notes||{}).forEach(nk=>{if(nk.startsWith(key+"#"))delete saved.notes[nk];});if(saved.fvis)delete saved.fvis[key];}
   persist();render();});}
 function renderBuildbar(){const t=saved.view.track,s=saved.view.stage[t];const L=saved.builds[stageKey()]||[];const B=curBuild();const cb=B?B.split("|")[2]:"";
- const other=t==="saas"?"vantara":"saas";
  document.getElementById("buildbar").innerHTML=`<h2 class="trk">${TRACKS[t].label}</h2>
- <div class="seg" role="group" aria-label="Stage">${TRACKS[t].stages.map(([k,n])=>`<button class="segb" data-stage="${k}" aria-pressed="${s===k}">${n}</button>`).join("")}</div>
+ ${TRACKS[t].stages.length>1?`<div class="seg" role="group" aria-label="Stage">${TRACKS[t].stages.map(([k,n])=>`<button class="segb" data-stage="${k}" aria-pressed="${s===k}">${n}</button>`).join("")}</div>`:""}
  ${t==="saas"&&s==="prod"?`<div class="rel"><button class="relbtn" id="relbtn" aria-haspopup="listbox" aria-expanded="${relOpen}"><span class="relic" style="color:${SUBI[saved.view.sub].c};background:${SUBI[saved.view.sub].bg}">${SUBI[saved.view.sub].ic}</span><span class="reltx"><small>Release</small><b>${SUBS[saved.view.sub]}</b></span><svg class="chev" width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>${relOpen?`<div class="relmenu" role="listbox" aria-label="Production release">${Object.entries(SUBS).map(([k,n])=>`<button class="relopt" role="option" aria-selected="${saved.view.sub===k}" data-sub="${k}"><span class="relic" style="color:${SUBI[k].c};background:${SUBI[k].bg}">${SUBI[k].ic}</span><span class="reltx"><b>${n}</b></span>${saved.view.sub===k?`<span class="relchk" aria-hidden="true">✓</span>`:""}</button>`).join("")}</div>`:""}</div>`:""}
  ${P()==="both"?bldDrop("app")+bldDrop("web"):bldDrop(P()==="web"?"web":"app")}
- <button class="btn sm2" id="newb">+ New build</button><button class="btn sm2 switch" data-track="${other}">Switch to ${TRACKS[other].label} →</button>`;}
+ <button class="btn sm2" id="newb">+ New build</button><div class="switches">${Object.keys(TRACKS).filter(k=>k!==t).map(k=>`<button class="btn sm2 switch" data-track="${k}">Switch to ${TRACKS[k].label} →</button>`).join("")}</div>`;}
 const T_label=t=>TRACKS[t].label;
 function renderModList(){const t=saved.view.track;const off=saved.off[t];document.getElementById("modTitle").textContent=`Modules in ${TRACKS[t].label} build`;
  document.getElementById("modList").innerHTML=moduleNames().map(m=>{const k=norm(m.name);return `<label class="mrow"><input type="checkbox" data-mod="${esc(k)}"${off[k]?"":" checked"}><span>${esc(m.name)}</span><small>${esc([...m.people].join(", "))}</small></label>`;}).join("");}
