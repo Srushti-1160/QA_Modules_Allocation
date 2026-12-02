@@ -272,6 +272,8 @@ dialog#askDlg::backdrop{background:rgba(15,35,40,.45)}
 .pick:has(input:checked){background:var(--sel);border-color:var(--sel);color:#fff}
 .pick:has(input:focus-visible){outline:2px solid var(--c-prog);outline-offset:2px}
 .syncmsg{font-size:13px;font-weight:600;color:#3f7a4c;min-width:60px}.syncmsg.err{color:#a51d4a}
+.updbar{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center;width:max-content;max-width:calc(100vw - 32px);padding:10px 12px 10px 18px;border-radius:16px;background:var(--hero2);color:#fff;font-size:14px;font-weight:600;box-shadow:0 6px 24px rgba(0,0,0,.18)}
+.updbar[hidden]{display:none}.updbar .btn{padding:8px 16px;background:#fff;color:var(--hero2);border-color:transparent}
 .tbedit{font:inherit;font-size:14px;color:var(--muted);background:transparent;border:1px solid transparent;border-radius:8px;padding:4px 8px;margin:-4px -8px;cursor:pointer;text-align:left}
 .tbedit:hover{border-color:var(--line);background:var(--surface);color:var(--ink)}
 .tbedit.tbadd{border:1px dashed var(--line);color:var(--muted);font-size:13px;font-weight:600;padding:3px 10px;margin:0;border-radius:999px}
@@ -330,6 +332,7 @@ dialog#chDlg::backdrop{background:rgba(15,35,40,.45)}
 <button class="btn primary" id="addf">Add features &amp; bug fixes</button>
 <span id="syncMsg" class="syncmsg" role="status" aria-live="polite"></span>
 </div>
+<div class="updbar" id="updBar" role="status" aria-live="polite" hidden><span id="updMsg">A teammate updated the dashboard.</span><button type="button" class="btn" id="updBtn">Refresh</button></div>
 <div class="layout">
 <aside class="side" id="side"><h2>People</h2></aside>
 <main id="main"></main>
@@ -416,16 +419,22 @@ const stable=v=>v===null||typeof v!=="object"?JSON.stringify(v===undefined?null:
 const docOf=o=>Object.fromEntries(SHARED_DOC.map(k=>[k,o&&o[k]!==undefined?o[k]:null]));
 const snap=()=>JSON.parse(JSON.stringify({doc:docOf(saved),st:stores(),notes:saved.notes||{}}));
 let LAST=null;
+// STALE: a teammate changed the shared layout since this tab loaded. DOCSAVES: this tab's layout saves still on their way.
+let STALE=false,DOCSAVES=0;
+function showUpdate(msg){const b=document.getElementById("updBar");if(!b)return;document.getElementById("updMsg").textContent=msg||"A teammate updated the dashboard.";b.hidden=false;}
+function hideUpdate(){const b=document.getElementById("updBar");if(b)b.hidden=true;}
 function persist(){
  try{const ui={};UI_KEYS.forEach(k=>ui[k]=saved[k]);localStorage.setItem(KEY,JSON.stringify(ONLINE?ui:saved));}catch(e){}
  if(!ONLINE)return;
  const now=snap();if(!LAST){LAST=now;return;}
  const fields={};SHARED_DOC.forEach(k=>{if(stable(now.doc[k])!==stable(LAST.doc[k]))fields[k]=now.doc[k]===undefined?null:now.doc[k];});
+ // Saving layout changes over a teammate's newer layout would undo their work, so ask for a refresh first.
+ if(STALE&&Object.keys(fields).length){Object.keys(fields).forEach(k=>delete fields[k]);showUpdate("This change wasn’t saved: a teammate updated the dashboard. Refresh, then try again.");}
  const cells=[];Object.entries(now.st).forEach(([b,s])=>{const o=LAST.st[b]||{};Object.entries(s).forEach(([k,v])=>{const p=o[k]||{};const c={build:b,key:k};let ch=false;if(v.a!==p.a){c.a=v.a===undefined?null:v.a;ch=true;}if(v.w!==p.w){c.w=v.w===undefined?null:v.w;ch=true;}if(v.t!==p.t){c.t=v.t===undefined?null:v.t;ch=true;}if(ch)cells.push(c);});});
  const notes={};const keys=new Set([...Object.keys(now.notes),...Object.keys(LAST.notes)]);keys.forEach(k=>{if(now.notes[k]!==LAST.notes[k])notes[k]=now.notes[k]===undefined?null:now.notes[k];});
  LAST=now;
  const jobs=[];
- if(Object.keys(fields).length)jobs.push(api("/api/doc",{fields}));
+ if(Object.keys(fields).length){DOCSAVES++;jobs.push(api("/api/doc",{fields}).finally(()=>DOCSAVES--));}
  if(cells.length)jobs.push(api("/api/status",{cells}));
  if(Object.keys(notes).length)jobs.push(api("/api/notes",{notes}));
  if(jobs.length){showSync("Saving…");Promise.all(jobs).then(r=>{if(r.every(Boolean))showSync("Saved");});}
@@ -1027,10 +1036,15 @@ document.addEventListener("change",e=>{
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&(relOpen||bldOpen)){const id=relOpen?"relbtn":bldOpen==="web"?"wbldbtn":"bldbtn";relOpen=false;bldOpen=false;renderBuildbar();const b=document.getElementById(id);if(b)b.focus();}});
 if(ONLINE){
  persist();
+ document.getElementById("updBtn").addEventListener("click",()=>location.reload());
+ // Nobody is looking at a background tab, so it can pick up a teammate's changes right away.
+ document.addEventListener("visibilitychange",()=>{if(STALE&&document.hidden)location.reload();});
  setInterval(()=>{const ae=document.activeElement;if(document.querySelector("dialog[open]")||(ae&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName))||relOpen||bldOpen||dragId||stMenu)return;
   fetch("/api/state",{credentials:"same-origin"}).then(r=>r.ok?r.json():null).then(s=>{if(!s)return;
    const docNow=stable(docOf(saved)),docSrv=stable(docOf(s.doc||{}));
-   if(docNow!==docSrv){location.reload();return;}
+   if(DOCSAVES)return;
+   if(docNow!==docSrv){if(document.hidden){location.reload();return;}STALE=true;showUpdate();}
+   else if(STALE){STALE=false;hideUpdate();}
    saved.status=s.status||{};saved.bstatus=s.bstatus||{};saved.notes=s.notes||{};LAST=snap();render();}).catch(()=>{});},20000);
 }
 render();
