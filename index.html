@@ -376,13 +376,13 @@ let saved={status:{},custom:[],added:{},collapsed:{},features:[],unmatched:[],se
 try{const v=localStorage.getItem(KEY);if(v){const o=JSON.parse(v);if(ONLINE){UI_KEYS.forEach(k=>{if(o[k]!==undefined)saved[k]=o[k];});}else saved=Object.assign(saved,o);}}catch(e){}
 if(ONLINE){Object.assign(saved,SERVER.doc||{});saved.status=SERVER.status||{};saved.bstatus=SERVER.bstatus||{};saved.notes=SERVER.notes||{};}
 ["status","added","collapsed"].forEach(k=>saved[k]=saved[k]||{});
-const TRACKS={dev:{label:"Dev",stages:[["dev","Dev"]]},saas:{label:"SaaS",stages:[["uat","UAT"],["prod","Production"]]},vantara:{label:"Vantara",stages:[["staging","Staging"],["live","Vantara"]]}};
+const TRACKS={dev:{label:"Dev",stages:[["dev","App"],["web","Web"]]},saas:{label:"SaaS",stages:[["uat","UAT"],["prod","Production"]]},vantara:{label:"Vantara",stages:[["staging","Staging"],["live","Vantara"]]}};
 const SEED="saas|uat|v6.4.1(10)";
 saved.builds=saved.builds||{"saas|uat":["v6.4.1(10)"],"saas|prod":[],"vantara|staging":[],"vantara|live":[]};
 saved.view=saved.view||{track:"saas",stage:{saas:"uat",vantara:"staging"},build:{"saas|uat":"v6.4.1(10)"}};
 saved.bstatus=saved.bstatus||{};saved.off=saved.off||{};Object.keys(TRACKS).forEach(k=>saved.off[k]=saved.off[k]||{});
 // Dev track (added later): make sure older saved data has its build list and stage.
-saved.builds["dev|dev"]=saved.builds["dev|dev"]||[];saved.view.stage.dev=saved.view.stage.dev||"dev";if(!TRACKS[saved.view.track])saved.view.track="saas";
+saved.builds["dev|dev"]=saved.builds["dev|dev"]||[];saved.builds["dev|web"]=saved.builds["dev|web"]||[];saved.view.stage.dev=saved.view.stage.dev||"dev";if(!TRACKS[saved.view.track])saved.view.track="saas";
 const EXC=["No need to test","Not developed","Not enabled"];
 const stageName=(t,s)=>TRACKS[t].stages.find(x=>x[0]===s)[1];
 const SUBS={tf:"TestFlight",as:"App Store"};
@@ -574,7 +574,8 @@ function moveRow(id,toKey,toSec,beforeId,mode){const r=ALLROWS.find(x=>x.id===id
   else if(block[0].sub){setNest(block[0],false);}}
  tarr.splice(j,0,...block);block.forEach(x=>{x.person=toKey;x.sec=toSec;});saveLayout();render();}
 let state={person:"__all",status:null,q:""};
-const P=()=>saved.plat||"both";
+const devPlat=()=>saved.view.track==="dev";
+const P=()=>devPlat()?(saved.view.stage.dev==="web"?"web":"app"):(saved.plat||"both");
 const AVC=[["#e0782a","#fff"],["#a51d4a","#fff"],["#3f5e4b","#fff"],["#d9a23a","#2b2112"],["#5f8fb0","#fff"],["#7b5ea8","#fff"],["#3f9a52","#fff"],["#c4643f","#fff"],["#2f7f7a","#fff"],["#6f7a72","#fff"]];
 const avs=k=>{const ak=(DATA.find(p=>p.key===k)||{}).avKey||k;const i=Math.max(0,DATA.findIndex(p=>p.key===ak))%AVC.length;return `background:${AVC[i][0]};color:${AVC[i][1]}`;};
 const vals=(r,pl)=>pl==="app"?[r.a]:pl==="web"?[r.w]:[r.a,r.w];
@@ -741,7 +742,7 @@ function render(){
  const base=ALLROWS.filter(r=>!r.off&&onPlat(r)&&(!state.q||hay(r).includes(state.q.toLowerCase())));
  document.getElementById("pills").innerHTML=`<button class="pill all" aria-pressed="${!state.status}" data-s="">All <em>${base.length}</em></button>`+
   statuses().map(s=>{const n=base.filter(r=>vals(r,P()).includes(s)).length;const k=COL[s]||"x";
-   return `<button class="pill" style="color:var(--c-${k})" aria-pressed="${state.status===s}" data-s="${esc(s)}"><i></i>${esc(s)} <em>${n}</em></button>`;}).join("")+`<div class="seg" role="group" aria-label="Show platform">${[["app","App"],["web","Web"],["both","Both"]].map(([k,l])=>`<button class="segb" data-plat="${k}" aria-pressed="${P()===k}">${l}</button>`).join("")}</div>`;
+   return `<button class="pill" style="color:var(--c-${k})" aria-pressed="${state.status===s}" data-s="${esc(s)}"><i></i>${esc(s)} <em>${n}</em></button>`;}).join("")+(devPlat()?"":`<div class="seg" role="group" aria-label="Show platform">${[["app","App"],["web","Web"],["both","Both"]].map(([k,l])=>`<button class="segb" data-plat="${k}" aria-pressed="${P()===k}">${l}</button>`).join("")}</div>`);
  // Sidebar counts: every module in the person's list for this view, whatever its status (status filter and search ignored).
  const listed=ALLROWS.filter(r=>!r.sub&&!r.editing&&!r.off&&r.sec!=="mon"&&(P()==="web"?onWeb(r):P()==="app"?r.only!=="web":true));
  const sd=document.getElementById("side"),lay=document.querySelector(".layout");lay.classList.toggle("closed",!!saved.sideClosed);
