@@ -39,6 +39,7 @@ async function setup() {
       PRIMARY KEY (build, key)
     );
     ALTER TABLE status ADD COLUMN IF NOT EXISTS t TEXT;
+    ALTER TABLE status ADD COLUMN IF NOT EXISTS wt TEXT;
     CREATE TABLE IF NOT EXISTS notes (
       key TEXT PRIMARY KEY,
       text TEXT,
@@ -51,7 +52,7 @@ async function setup() {
 async function loadState() {
   const [d, s, n] = await Promise.all([
     pool.query("SELECT field, value FROM doc"),
-    pool.query("SELECT build, key, a, w, t FROM status"),
+    pool.query("SELECT build, key, a, w, t, wt FROM status"),
     pool.query("SELECT key, text FROM notes")
   ]);
   const doc = {};
@@ -62,6 +63,7 @@ async function loadState() {
     if (r.a !== null) cell.a = r.a;
     if (r.w !== null) cell.w = r.w;
     if (r.t !== null) cell.t = r.t;
+    if (r.wt !== null) cell.wt = r.wt;
     if (r.build === SEED) status[r.key] = cell;
     else (bstatus[r.build] = bstatus[r.build] || {})[r.key] = cell;
   });
@@ -130,14 +132,16 @@ app.post("/api/status", async (req, res) => {
       const hasA = Object.prototype.hasOwnProperty.call(c, "a");
       const hasW = Object.prototype.hasOwnProperty.call(c, "w");
       const hasT = Object.prototype.hasOwnProperty.call(c, "t");
+      const hasWT = Object.prototype.hasOwnProperty.call(c, "wt");
       await pool.query(
-        `INSERT INTO status (build, key, a, w, t, updated_by, updated_at) VALUES ($1, $2, $3, $4, $5, $6, now())
+        `INSERT INTO status (build, key, a, w, t, wt, updated_by, updated_at) VALUES ($1, $2, $3, $4, $5, $10, $6, now())
          ON CONFLICT (build, key) DO UPDATE SET
            a = CASE WHEN $7 THEN EXCLUDED.a ELSE status.a END,
            w = CASE WHEN $8 THEN EXCLUDED.w ELSE status.w END,
            t = CASE WHEN $9 THEN EXCLUDED.t ELSE status.t END,
+           wt = CASE WHEN $11 THEN EXCLUDED.wt ELSE status.wt END,
            updated_by = EXCLUDED.updated_by, updated_at = now()`,
-        [c.build, c.key, hasA ? c.a : null, hasW ? c.w : null, hasT ? c.t : null, who(req), hasA, hasW, hasT]
+        [c.build, c.key, hasA ? c.a : null, hasW ? c.w : null, hasT ? c.t : null, who(req), hasA, hasW, hasT, hasWT ? c.wt : null, hasWT]
       );
     }
     res.json({ ok: true });

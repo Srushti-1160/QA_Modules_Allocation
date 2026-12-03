@@ -430,7 +430,7 @@ function persist(){
  const fields={};SHARED_DOC.forEach(k=>{if(stable(now.doc[k])!==stable(LAST.doc[k]))fields[k]=now.doc[k]===undefined?null:now.doc[k];});
  // Saving layout changes over a teammate's newer layout would undo their work, so ask for a refresh first.
  if(STALE&&Object.keys(fields).length){Object.keys(fields).forEach(k=>delete fields[k]);showUpdate("This change wasn’t saved: a teammate updated the dashboard. Refresh, then try again.");}
- const cells=[];Object.entries(now.st).forEach(([b,s])=>{const o=LAST.st[b]||{};Object.entries(s).forEach(([k,v])=>{const p=o[k]||{};const c={build:b,key:k};let ch=false;if(v.a!==p.a){c.a=v.a===undefined?null:v.a;ch=true;}if(v.w!==p.w){c.w=v.w===undefined?null:v.w;ch=true;}if(v.t!==p.t){c.t=v.t===undefined?null:v.t;ch=true;}if(ch)cells.push(c);});});
+ const cells=[];Object.entries(now.st).forEach(([b,s])=>{const o=LAST.st[b]||{};Object.entries(s).forEach(([k,v])=>{const p=o[k]||{};const c={build:b,key:k};let ch=false;if(v.a!==p.a){c.a=v.a===undefined?null:v.a;ch=true;}if(v.w!==p.w){c.w=v.w===undefined?null:v.w;ch=true;}if(v.t!==p.t){c.t=v.t===undefined?null:v.t;ch=true;}if(v.wt!==p.wt){c.wt=v.wt===undefined?null:v.wt;ch=true;}if(ch)cells.push(c);});});
  const notes={};const keys=new Set([...Object.keys(now.notes),...Object.keys(LAST.notes)]);keys.forEach(k=>{if(now.notes[k]!==LAST.notes[k])notes[k]=now.notes[k]===undefined?null:now.notes[k];});
  LAST=now;
  const jobs=[];
@@ -593,22 +593,22 @@ const statuses=()=>[...BASE,...saved.custom];
 const cssVars=s=>{const k=COL[s]||"x";return `color:var(--c-${k});background-color:var(--c-${k}-bg)`;};
 saved.notes=saved.notes||{};const noteEdit=new Set();
 const nkey=r=>(viewBuild()||"")+"#"+r.id;const noteOf=r=>saved.notes[nkey(r)]||"";
-// The Web view has no "Tested by" column, so tester names are not searched there.
-const hay=r=>(P()==="web"?[r.m,r.w,noteOf(r)]:[r.m,r.t,r.a,r.w,noteOf(r)]).join(" ").toLowerCase();
+// App and Web each have their own "Tested by": search the one(s) shown.
+const hay=r=>(P()==="web"?[r.m,r.wt,r.w,noteOf(r)]:P()==="app"?[r.m,r.t,r.a,r.w,noteOf(r)]:[r.m,r.t,r.wt,r.a,r.w,noteOf(r)]).join(" ").toLowerCase();
 // A module (not its sub-items) with no App status counts as "Not started". Web-only modules have no App status.
 // Breeding, Vehicle management and Accommodation start as "Not enabled" (App) until someone sets a status.
 const OFF_RE=/^(breeding|vehicle (mgt|management)( system)?|accomm?odation)$/i;
 const defA=(r,a)=>a||(r.sub||r.only==="web"?"":OFF_RE.test(String(r.m0||r.m||"").trim())?"Not enabled":"Not started");
-function statusFor(r,B){const st=((B===SEED?saved.status:saved.bstatus[B])||{})[r.skey||r.id]||{};const a0=B===SEED?r.a0:resetV(r.a0),w0=B===SEED?r.w0:resetV(r.w0);return {a:defA(r,st.a!==undefined?st.a:(a0||"")),w:st.w!==undefined?st.w:(w0||""),t:st.t!==undefined?st.t:(B===SEED?(r.t0||""):"")};}
+function statusFor(r,B){const st=((B===SEED?saved.status:saved.bstatus[B])||{})[r.skey||r.id]||{};const a0=B===SEED?r.a0:resetV(r.a0),w0=B===SEED?r.w0:resetV(r.w0);return {a:defA(r,st.a!==undefined?st.a:(a0||"")),w:st.w!==undefined?st.w:(w0||""),t:st.t!==undefined?st.t:(B===SEED?(r.t0||""):""),wt:st.wt!==undefined?st.wt:""};}
 // Monitoring rows show the status of the same module (or item under the same module) in its owner's list.
 const rowPath=r=>norm(parentName(r))+"|"+(r.sub?"s":"m")+"|"+norm(r.m);
 function monOwners(r){if(r.sec!=="mon")return [];const pth=rowPath(r);return ALLROWS.filter(x=>x.sec==="main"&&!x.editing&&!x.off&&rowPath(x)===pth);}
 // The owner row for one field in build B: the first owner who has set it in B, else the first owner.
 function monPick(r,f,B){const o=monOwners(r);if(!o.length)return null;const st=(B===SEED?saved.status:saved.bstatus[B])||{};
  return o.find(x=>{const c=st[x.skey||x.id];return c&&c[f]!==undefined&&c[f]!=="";})||o[0];}
-// App status and Tested by come from the app build, Web status from the web build.
+// App status and Tested by come from the app build, Web status and Web tested by from the web build.
 function applyBuild(){const B=curBuild(),W=webBuild();ALLROWS.forEach(r=>{if(r.editing)return;
- if(r.sec==="mon"){const g=(f,b)=>b?statusFor(monPick(r,f,b)||r,b)[f]:"";r.a=g("a",B);r.w=g("w",W);r.t=g("t",B);return;}const s=B?statusFor(r,B):{a:"",w:"",t:""};const ws=!W?{w:""}:W===B?s:statusFor(r,W);r.a=s.a;r.w=ws.w;r.t=s.t;});}
+ if(r.sec==="mon"){const g=(f,b)=>b?statusFor(monPick(r,f,b)||r,b)[f]:"";r.a=g("a",B);r.w=g("w",W);r.t=g("t",B);r.wt=g("wt",W);return;}const s=B?statusFor(r,B):{a:"",w:"",t:""};const ws=!W?{w:"",wt:""}:W===B?s:statusFor(r,W);r.a=s.a;r.w=ws.w;r.t=s.t;r.wt=ws.wt;});}
 const isFeat=r=>r.kind==="feature"||r.kind==="bug";
 const featKey=r=>r.uf?r.skey:"sf:"+norm(r.m0||r.m);
 function parentName(r){if(!r.sub)return "";const arr=DATA.find(p=>p.key===r.person)[r.sec];for(let i=arr.indexOf(r)-1;i>=0;i--)if(!arr[i].sub)return arr[i].m;return "";}
@@ -705,8 +705,10 @@ document.addEventListener("keydown",e=>{if(!stMenu)return;const items=[...stMenu
 window.addEventListener("scroll",e=>{if(stMenu&&e.target!==stMenu.m)closeStMenu();},true);
 window.addEventListener("resize",()=>closeStMenu());
 const TAG={part:"",notif:`<span class="mtag ntag">Notification</span>`,tab:`<span class="mtag ttag">Tab</span>`,report:`<span class="mtag rtag">Report</span>`,feature:`<span class="mtag ftag">New feature</span>`,bug:`<span class="mtag btag">Bug fix</span>`};
-const testerOf=r=>{const t=String(r.t||"").trim();return t==="—"?"":t;};
-const testedBy=(r,p)=>testerOf(r).split(",").map(x=>norm(x.trim())).filter(Boolean).some(n=>n===norm(p.name)||n===norm(p.key));
+const testerOf=(r,f="t")=>{const t=String(r[f]||"").trim();return t==="—"?"":t;};
+// Who tested a row in the current view: App tester, Web tester, or either in Both.
+const testersShown=r=>(P()==="web"?[testerOf(r,"wt")]:P()==="app"?[testerOf(r)]:[testerOf(r),testerOf(r,"wt")]).join(",");
+const testedBy=(r,p)=>testersShown(r).split(",").map(x=>norm(x.trim())).filter(Boolean).some(n=>n===norm(p.name)||n===norm(p.key));
 // Modules (and items) in other people's lists (own lists and Monitoring) that person p tested. A tested item brings its module along.
 // They are listed with p's own modules. Each module shows once: not when p already has it, and not twice when it is
 // in several lists (e.g. a Monitoring copy of someone's module, or the same module under Sowmya and Srushti).
@@ -717,14 +719,15 @@ function testedFor(p){if(p.avKey)return [];const me=p.key;const seen=new Set(p.m
  const others=DATA.filter(o=>o.key!==me&&(o.avKey||o.key)!==me);
  others.forEach(o=>scan(o,o.main));others.forEach(o=>scan(o,o.mon));
  return out.filter(match);}
-function tableHTML(rows,pk){let par=null;const out=[];const showA=P()!=="web",showW=P()!=="app",showT=P()!=="web";const ed=noteEdit.has(pk);const showN=ed||rows.some(r=>noteOf(r));
+function tableHTML(rows,pk){let par=null;const out=[];const showA=P()!=="web",showW=P()!=="app",showT=P()!=="web",showWT=P()!=="app",both=showT&&showWT;
+ const tbCell=(r,f)=>{const v=testerOf(r,f),lab=f==="wt"?"web tested by":"tested by";return `<td class="tb">${r.editing?"":v?`<button type="button" class="tbedit" data-tb="${esc(r.id)}" data-f="${f}" aria-label="Edit ${lab} for ${esc(r.m)}" title="Edit ${lab}">${esc(v)}</button>`:`<button type="button" class="tbedit tbadd" data-tb="${esc(r.id)}" data-f="${f}" aria-label="Add who tested ${esc(r.m)}${f==="wt"?" on web":""}" title="Add who tested this">+ Add</button>`}</td>`;};const ed=noteEdit.has(pk);const showN=ed||rows.some(r=>noteOf(r));
  rows.forEach((r,i)=>{if(!r.sub)par=r;const nx=rows[i+1];const has=!r.sub&&nx&&nx.sub;
   if(r.sub&&par&&saved.collapsed[par.id])return;
   const shut=has&&saved.collapsed[r.id];
   const cls=r.sub?("subrow"+(nx&&nx.sub?"":" last")):(has&&!shut?"hassub":"");
   const tog=has?`<button class="tog" data-tog="${esc(r.id)}" aria-expanded="${!shut}" aria-label="${shut?"Show":"Hide"} items under ${esc(r.m)}" title="${shut?"Show":"Hide"}">${shut?"▸":"▾"}</button>`:"";
-  out.push(`<tr class="${cls}" data-id="${esc(r.id)}" data-person="${esc(r.person)}" data-sec="${r.sec}"><td class="mod">${r.editing?`<div class="nwrap"><input class="newmod" data-id="${esc(r.id)}" ${r.sub?"":`placeholder="Module name" `}aria-label="${r.sub?`New item under ${esc(parentName(r))}`:"Module name"}"><button type="button" class="nsend newsave" aria-label="Save" title="Save"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15"/><path d="M13 6l6 6-6 6"/></svg></button><button type="button" class="newcancel" aria-label="Cancel" title="Cancel">×</button></div>`:`<span class="grip" draggable="true" data-drag="${esc(r.id)}" title="Drag to another person" aria-hidden="true">⠿</span>`+(r.sub?((r.kind in TAG)?TAG[r.kind]:`<span class="mtag">Master</span>`):"")+esc(r.m)+`<button type="button" class="mren" data-ren="${esc(r.id)}" aria-label="Rename ${esc(r.m)}" title="Rename"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></button>`+(r.sub?"":`<button type="button" class="addsub" data-addsub="${esc(r.id)}" aria-label="Add under ${esc(r.m)}" title="Add under ${esc(r.m)}">+</button>`)+`<button type="button" class="mren mdel" data-del="${esc(r.id)}" aria-label="Remove ${esc(r.m)}" title="Remove"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/></svg></button>`+tog}</td>${showA?`<td class="st">${selectHTML(r,"a")}</td>`:""}${showW?`<td class="st">${selectHTML(r,"w")}</td>`:""}${showT?`<td class="tb">${r.editing?"":testerOf(r)?`<button type="button" class="tbedit" data-tb="${esc(r.id)}" aria-label="Edit tested by for ${esc(r.m)}" title="Edit tested by">${esc(testerOf(r))}</button>`:`<button type="button" class="tbedit tbadd" data-tb="${esc(r.id)}" aria-label="Add who tested ${esc(r.m)}" title="Add who tested this">+ Add</button>`}</td>`:""}${showN?`<td class="nt">${ed&&!r.editing?`<div class="nwrap"><input class="noteinp" data-nid="${esc(nkey(r))}" value="${esc(noteOf(r))}" placeholder="Add a note" aria-label="Note for ${esc(r.m)}"><button class="nsend" aria-label="Save note for ${esc(r.m)}" title="Save note"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15"/><path d="M13 6l6 6-6 6"/></svg></button></div>`:esc(noteOf(r))}</td>`:""}</tr>`);});
- return `<div class="tbl"><table><thead><tr><th>Module</th>${showA?"<th>App status</th>":""}${showW?"<th>Web status</th>":""}${showT?"<th>Tested by</th>":""}${showN?"<th>Notes</th>":""}</tr></thead><tbody>${out.join("")}</tbody></table></div>`;}
+  out.push(`<tr class="${cls}" data-id="${esc(r.id)}" data-person="${esc(r.person)}" data-sec="${r.sec}"><td class="mod">${r.editing?`<div class="nwrap"><input class="newmod" data-id="${esc(r.id)}" ${r.sub?"":`placeholder="Module name" `}aria-label="${r.sub?`New item under ${esc(parentName(r))}`:"Module name"}"><button type="button" class="nsend newsave" aria-label="Save" title="Save"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15"/><path d="M13 6l6 6-6 6"/></svg></button><button type="button" class="newcancel" aria-label="Cancel" title="Cancel">×</button></div>`:`<span class="grip" draggable="true" data-drag="${esc(r.id)}" title="Drag to another person" aria-hidden="true">⠿</span>`+(r.sub?((r.kind in TAG)?TAG[r.kind]:`<span class="mtag">Master</span>`):"")+esc(r.m)+`<button type="button" class="mren" data-ren="${esc(r.id)}" aria-label="Rename ${esc(r.m)}" title="Rename"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></button>`+(r.sub?"":`<button type="button" class="addsub" data-addsub="${esc(r.id)}" aria-label="Add under ${esc(r.m)}" title="Add under ${esc(r.m)}">+</button>`)+`<button type="button" class="mren mdel" data-del="${esc(r.id)}" aria-label="Remove ${esc(r.m)}" title="Remove"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/></svg></button>`+tog}</td>${showA?`<td class="st">${selectHTML(r,"a")}</td>`:""}${showW?`<td class="st">${selectHTML(r,"w")}</td>`:""}${showT?tbCell(r,"t"):""}${showWT?tbCell(r,"wt"):""}${showN?`<td class="nt">${ed&&!r.editing?`<div class="nwrap"><input class="noteinp" data-nid="${esc(nkey(r))}" value="${esc(noteOf(r))}" placeholder="Add a note" aria-label="Note for ${esc(r.m)}"><button class="nsend" aria-label="Save note for ${esc(r.m)}" title="Save note"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15"/><path d="M13 6l6 6-6 6"/></svg></button></div>`:esc(noteOf(r))}</td>`:""}</tr>`);});
+ return `<div class="tbl"><table><thead><tr><th>Module</th>${showA?"<th>App status</th>":""}${showW?"<th>Web status</th>":""}${showT?`<th>${both?"App tested by":"Tested by"}</th>`:""}${showWT?`<th>${both?"Web tested by":"Tested by"}</th>`:""}${showN?"<th>Notes</th>":""}</tr></thead><tbody>${out.join("")}</tbody></table></div>`;}
 // Card header: main modules only (items under a module are not counted).
 function cnt(m,mo){const n=m.filter(r=>!r.sub&&!r.editing).length;return `${n} ${n===1?"module":"modules"}`;}
 // Unmatched items only carry an App status, so they are not part of the Web view.
@@ -739,7 +742,7 @@ function render(){
  applyBuild();markOff(saved.view.track,viewBuild());
  const vis=ALLROWS.filter(r=>match(r)&&onPlat(r));
  const B=curBuild(),TK=saved.view.track;
- document.getElementById("q").placeholder=P()==="web"?"Search module…":"Search module or tester…";
+ document.getElementById("q").placeholder="Search module or tester…";
  {const W=webBuild();const sep=webSeparate();const bn=P()==="web"?webName(W):P()==="both"&&sep?`App ${appName(B)||"—"} · Web ${webName(W)||"—"}`:appName(B);
   document.getElementById("crumb").textContent=`${TRACKS[TK].label} › ${stageLabel()}`+(bn?` › ${bn}`:"");}
  {const pls=P()==="both"?["app","web"]:[P()];
@@ -778,8 +781,8 @@ document.addEventListener("click",e=>{
  const so=e.target.closest(".stopt");if(so&&stMenu){pickStatus(so.dataset.v);return;}
  const stb=e.target.closest(".stbtn");if(stb){if(stMenu&&stMenu.btn===stb)closeStMenu(true);else openStMenu(stb);return;}
  if(stMenu&&!e.target.closest(".stmenu"))closeStMenu();
- const tbb=e.target.closest(".tbedit");if(tbb){const r0=ALLROWS.find(x=>x.id===tbb.dataset.tb);const B=curBuild();if(!r0||!B)return;const r=r0.sec==="mon"&&monPick(r0,"t",B)||r0;
-  askText({title:"Tested by",pickLabel:`Who tested ${r.m}?`,picks:[...new Set(DATA.filter(p=>p.key!=="All").map(p=>p.name))],label:"",value:testerOf(r),ok:"Save",allowEmpty:true}).then(v=>{if(v===null)return;const store=bstore(B);const set=x=>{const k=x.skey||x.id;store[k]=Object.assign(store[k]||{},{t:v});};set(r);
+ const tbb=e.target.closest(".tbedit");if(tbb){const f=tbb.dataset.f==="wt"?"wt":"t";const r0=ALLROWS.find(x=>x.id===tbb.dataset.tb);const B=f==="wt"?webBuild():curBuild();if(!r0||!B)return;const r=r0.sec==="mon"&&monPick(r0,f,B)||r0;
+  askText({title:f==="wt"?"Web tested by":"Tested by",pickLabel:`Who tested ${r.m}${f==="wt"?" on web":""}?`,picks:[...new Set(DATA.filter(p=>p.key!=="All").map(p=>p.name))],label:"",value:testerOf(r0,f),ok:"Save",allowEmpty:true}).then(v=>{if(v===null)return;const store=bstore(B);const set=x=>{const k=x.skey||x.id;store[k]=Object.assign(store[k]||{},{[f]:v});};set(r);
    // Tested by on a module is filled for every item in its tree.
    if(!r.sub){const arr=DATA.find(p=>p.key===r.person)[r.sec];for(let j=arr.indexOf(r)+1;arr[j]&&arr[j].sub;j++)if(!arr[j].editing&&!arr[j].off)set(arr[j]);}
    persist();render();});return;}
